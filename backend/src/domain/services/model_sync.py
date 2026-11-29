@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 import httpx
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from src.db.session import AsyncSessionLocal
+from src.db.session import get_admin_db
 from src.domain.models.app_settings import AppSettings
 from src.domain.models.model_cache import ModelCache
 from src.domain.services.model_registry import SEED, get_limit
@@ -205,7 +205,7 @@ async def sync_ollama(db, settings: AppSettings) -> int:
 
 
 async def sync_all() -> dict[str, int]:
-    async with AsyncSessionLocal() as db:
+    async with get_admin_db() as db:
         settings = await db.get(AppSettings, 1)
         if settings is None:
             settings = AppSettings(id=1, ocr_provider="tesseract")
