@@ -12,6 +12,7 @@ test('login page renders', async ({ page }) => {
 
 test('valid credentials redirect to /', async ({ page }) => {
   await page.goto('/login');
+  await page.waitForLoadState('networkidle'); // event handlers attach on hydration
   await page.getByLabel(/email/i).fill(email);
   await page.getByLabel(/password/i).fill(password);
   await page.getByRole('button', { name: /sign in/i }).click();
@@ -20,6 +21,7 @@ test('valid credentials redirect to /', async ({ page }) => {
 
 test('invalid credentials shows error', async ({ page }) => {
   await page.goto('/login');
+  await page.waitForLoadState('networkidle'); // event handlers attach on hydration
   await page.getByLabel(/email/i).fill(email);
   await page.getByLabel(/password/i).fill('wrongpassword');
   await page.getByRole('button', { name: /sign in/i }).click();
@@ -38,6 +40,7 @@ test('unauthenticated user redirected to /login', async () => {
 
 test('logout clears session', async ({ page }) => {
   await page.goto('/');
+  await page.waitForLoadState('networkidle'); // event handlers attach on hydration
   await page.getByRole('button', { name: /sign out/i }).click();
   await expect(page).toHaveURL(/\/login/, { timeout: 10000 });
 
