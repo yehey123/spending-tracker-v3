@@ -17,7 +17,7 @@ import tests.conftest as _conftest
 from src.main import app
 from src.core.auth import create_access_token, hash_password
 from src.core.deps import get_current_user
-from src.db.session import get_db
+from src.db.session import _bind_rls_context, get_db
 from src.domain.models.user import User
 
 
@@ -29,7 +29,7 @@ async def _create_user_b(email: str) -> User:
     """Insert a second user into the test DB using the shared admin session."""
     uid = uuid.uuid4()
     async with _conftest._TestingSessionLocal() as db:
-        await db.execute(text("SELECT set_config('app.is_admin', 'true', false)"))
+        _bind_rls_context(db, None, True)
         await db.execute(
             text(
                 "INSERT INTO users (id, email, password_hash) "
@@ -71,7 +71,7 @@ async def test_user_b_cannot_patch_user_a_transaction(test_user: User):
     from src.domain.models.transaction import Transaction
 
     async with _conftest._TestingSessionLocal() as db:
-        await db.execute(text("SELECT set_config('app.is_admin', 'true', false)"))
+        _bind_rls_context(db, None, True)
         tx = Transaction(
             date=datetime(2026, 1, 1),
             amount=100,
@@ -98,7 +98,7 @@ async def test_user_b_reverse_skips_user_a_transaction(test_user: User):
     from src.domain.models.transaction import Transaction
 
     async with _conftest._TestingSessionLocal() as db:
-        await db.execute(text("SELECT set_config('app.is_admin', 'true', false)"))
+        _bind_rls_context(db, None, True)
         tx = Transaction(
             date=datetime(2026, 1, 1),
             amount=50,
@@ -128,7 +128,7 @@ async def test_user_b_cannot_commit_user_a_statement(test_user: User):
     from src.domain.models.statement import Statement
 
     async with _conftest._TestingSessionLocal() as db:
-        await db.execute(text("SELECT set_config('app.is_admin', 'true', false)"))
+        _bind_rls_context(db, None, True)
         stmt = Statement(
             filename="userA.png",
             type="image",
@@ -158,7 +158,7 @@ async def test_list_transactions_excludes_other_users(test_user: User):
     user_b = await _create_user_b("iso_list_b@test.com")
 
     async with _conftest._TestingSessionLocal() as db:
-        await db.execute(text("SELECT set_config('app.is_admin', 'true', false)"))
+        _bind_rls_context(db, None, True)
         for owner, desc in [(test_user, "A's tx"), (user_b, "B's tx")]:
             db.add(Transaction(
                 date=datetime(2026, 1, 1),
