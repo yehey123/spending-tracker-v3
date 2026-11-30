@@ -21,6 +21,7 @@ import tests.conftest as _conftest
 from src.core.auth import hash_password
 from src.core.bootstrap import BOOTSTRAP_KEY
 from src.core.deps import get_current_user
+from src.db.session import _bind_rls_context
 from src.domain.models.user import SystemConfig, User
 from src.main import app
 
@@ -33,7 +34,7 @@ async def _create_user(email: str, *, is_admin: bool = False) -> User:
     """Insert a user into the test DB with admin RLS bypass."""
     uid = uuid.uuid4()
     async with _conftest._TestingSessionLocal() as db:
-        await db.execute(text("SELECT set_config('app.is_admin', 'true', false)"))
+        _bind_rls_context(db, None, True)
         await db.execute(
             text(
                 "INSERT INTO users (id, email, password_hash, is_admin) "

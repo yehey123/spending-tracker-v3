@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test';
 
 test('settings page loads and OCR provider selector works', async ({ page }) => {
   await page.goto('/settings');
+  // Wait for hydration and the settings fetch, which resets the select when it lands.
+  await page.waitForLoadState('networkidle');
 
   await expect(page.getByRole('heading', { name: 'OCR Provider' })).toBeVisible();
 

@@ -169,7 +169,7 @@ async def test_sync_all_models_passes_ctx_to_list_models(monkeypatch):
     import src.db.session as session_mod
 
     _patch_eps(monkeypatch, {registry.OCR_GROUP: [FakeEntryPoint("lister", Lister())]})
-    monkeypatch.setattr(session_mod, "AsyncSessionLocal", lambda: FakeSession())
+    monkeypatch.setattr(session_mod, "get_admin_db", lambda: FakeSession())
     assert await registry.sync_all_models() == {"lister": 0}
     assert isinstance(seen["ctx"], registry.ProviderContext)
     assert seen["ctx"].max_output_tokens == 123

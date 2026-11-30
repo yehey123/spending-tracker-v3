@@ -4,13 +4,14 @@ Service-level tests call grant_monthly and atomic_debit directly via db_session
 to avoid depending on the OCR pipeline. Route-level tests use the standard
 client fixture (get_current_user override active).
 
-run_monthly_rollover opens AsyncSessionLocal (the production DB factory) and
-is NOT tested here — only the underlying grant_monthly service is tested.
+run_monthly_rollover is tested with get_admin_db patched to db_session.
 """
 
 import importlib.metadata
 import uuid
+from contextlib import asynccontextmanager
 from datetime import date
+from unittest.mock import patch
 
 import pytest
 
@@ -92,6 +93,25 @@ async def test_grant_monthly_different_periods(test_user, db_session):
 
     balance = await get_balance(test_user.id, db_session)
     assert balance == 60
+
+
+@pytest.mark.asyncio
+async def test_monthly_rollover_uses_admin_session(test_user, db_session):
+    """run_monthly_rollover needs the admin RLS bypass: credit rows belong to many users."""
+    from src.tasks.monthly_rollover import run_monthly_rollover
+
+    opened = []
+
+    @asynccontextmanager
+    async def _mock_admin_db():
+        opened.append(True)
+        yield db_session
+
+    with patch("src.db.session.get_admin_db", _mock_admin_db):
+        await run_monthly_rollover()
+
+    assert opened, "rollover must open its session via get_admin_db"
+    assert await get_balance(test_user.id, db_session) == 30
 
 
 # ---------------------------------------------------------------------------

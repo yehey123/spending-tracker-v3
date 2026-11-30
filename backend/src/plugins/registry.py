@@ -142,7 +142,7 @@ async def sync_all_models() -> dict[str, int]:
 
     from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-    from src.db.session import AsyncSessionLocal
+    from src.db.session import get_admin_db
     from src.domain.models.app_settings import AppSettings
     from src.domain.models.model_cache import ModelCache
 
@@ -152,7 +152,7 @@ async def sync_all_models() -> dict[str, int]:
     if not listers:
         return {}
     counts: dict[str, int] = {}
-    async with AsyncSessionLocal() as db:
+    async with get_admin_db() as db:
         settings = await db.get(AppSettings, 1)
         if settings is None:
             settings = AppSettings(id=1, ocr_provider="tesseract")
