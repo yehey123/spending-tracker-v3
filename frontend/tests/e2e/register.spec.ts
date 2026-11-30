@@ -11,6 +11,7 @@ test('register page without token shows warning message', async ({ page }) => {
 
 test('register with invalid token shows error', async ({ page }) => {
   await page.goto('/register?token=badtoken');
+  await page.waitForLoadState('networkidle'); // event handlers attach on hydration
   await page.locator('input[type="email"]').fill(`e2e-reg-${Date.now()}@example.com`);
   await page.locator('input[type="password"]').first().fill('Password123!');
   await page.locator('input[type="password"]').nth(1).fill('Password123!');
@@ -25,6 +26,7 @@ test.skip('register with valid invite token succeeds', async () => {});
 
 test('password mismatch shows validation error', async ({ page }) => {
   await page.goto('/register?token=sometoken');
+  await page.waitForLoadState('networkidle'); // event handlers attach on hydration
   await page.locator('input[type="email"]').fill(`e2e-reg-${Date.now()}@example.com`);
   await page.locator('input[type="password"]').first().fill('Password123!');
   await page.locator('input[type="password"]').nth(1).fill('DifferentPass!');
