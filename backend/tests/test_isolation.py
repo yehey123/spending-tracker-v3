@@ -10,16 +10,15 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 
 import pytest
-from httpx import AsyncClient, ASGITransport
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select, text
 
 import tests.conftest as _conftest
-from src.main import app
-from src.core.auth import create_access_token, hash_password
+from src.core.auth import hash_password
 from src.core.deps import get_current_user
-from src.db.session import _bind_rls_context, get_db
+from src.db.session import _bind_rls_context
 from src.domain.models.user import User
-
+from src.main import app
 
 # ---------------------------------------------------------------------------
 # Helpers
