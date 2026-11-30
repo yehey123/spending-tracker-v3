@@ -29,6 +29,7 @@ from src.main import app
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 async def _create_user(email: str, *, is_admin: bool = False) -> User:
     """Insert a user into the test DB with admin RLS bypass."""
     uid = uuid.uuid4()
@@ -74,6 +75,7 @@ async def _as_non_admin(user: User):
 # List users
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
 async def test_admin_list_users(client, test_user):
     """GET /admin/users returns the user list for an admin."""
@@ -99,6 +101,7 @@ async def test_non_admin_list_users_forbidden():
 # Deactivate / reactivate
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
 async def test_admin_deactivate_user(client, db_session):
     """POST /admin/users/{id}/deactivate sets is_active=False and revokes sessions."""
@@ -112,13 +115,15 @@ async def test_admin_deactivate_user(client, db_session):
     # Give target user an active refresh token
     opaque, token_hash = generate_refresh_token()
     now = datetime.now(tz=timezone.utc)
-    db_session.add(RefreshToken(
-        token_hash=token_hash,
-        user_id=target.id,
-        expires_at=now + timedelta(days=7),
-        absolute_expires_at=now + timedelta(days=30),
-        session_id=uuid.uuid4(),
-    ))
+    db_session.add(
+        RefreshToken(
+            token_hash=token_hash,
+            user_id=target.id,
+            expires_at=now + timedelta(days=7),
+            absolute_expires_at=now + timedelta(days=30),
+            session_id=uuid.uuid4(),
+        )
+    )
     await db_session.commit()
 
     res = await client.post(f"/admin/users/{target.id}/deactivate")
@@ -127,9 +132,7 @@ async def test_admin_deactivate_user(client, db_session):
     assert body["is_active"] is False
 
     # All refresh tokens for target must be deleted
-    result = await db_session.execute(
-        select(RefreshToken).where(RefreshToken.user_id == target.id)
-    )
+    result = await db_session.execute(select(RefreshToken).where(RefreshToken.user_id == target.id))
     assert result.scalars().all() == [], "deactivated user's refresh tokens must be purged"
 
 
@@ -195,6 +198,7 @@ async def test_deactivated_user_gets_403(test_user, test_user_token, db_session)
 # Resend invite
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
 async def test_admin_resend_invite(client):
     """POST /admin/resend-invite/{id} issues a new invite token (email mocked)."""
@@ -219,6 +223,7 @@ async def test_admin_resend_invite(client):
 # ---------------------------------------------------------------------------
 # Bootstrap
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.asyncio
 async def test_bootstrap_already_bootstrapped_409(client, db_session):

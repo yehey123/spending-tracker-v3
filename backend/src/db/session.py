@@ -45,8 +45,8 @@ def _bind_rls_context(session: AsyncSession, user_id, is_admin: bool) -> None:
 async def get_db(request: Request):
     """Request-scoped DB session. app.user_id / app.is_admin are set per transaction for RLS."""
     async with AsyncSessionLocal() as session:
-        user_id = getattr(request.state, 'user_id', None)
-        is_admin = getattr(request.state, 'is_admin', False)
+        user_id = getattr(request.state, "user_id", None)
+        is_admin = getattr(request.state, "is_admin", False)
         if user_id is not None:
             _bind_rls_context(session, user_id, is_admin)
         yield session
