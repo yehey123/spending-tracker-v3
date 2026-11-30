@@ -12,13 +12,14 @@ from sqlalchemy.orm import sessionmaker
 
 # Must be set before src.main is imported (Settings() runs at import time)
 os.environ.setdefault("APP_SECRET", "test-secret-key-that-is-at-least-32-chars!")
+os.environ.setdefault("ADMIN_LINK_SECRET", "test-admin-link-secret-at-least-32-chars!")
 os.environ.setdefault("JWT_SECRET", "test-jwt-secret-that-is-at-least-32-chars!")
 
 from src.main import app
 from src.core import cache
 from src.core.auth import create_access_token, hash_password
 from src.core.deps import get_current_user
-from src.db.session import get_db
+from src.db.session import _bind_rls_context, get_db
 from src.domain.models.user import User
 
 import os
@@ -104,7 +105,7 @@ async def setup_db():
     # Create a persistent test user that all tests share (users table has no RLS)
     async with _TestingSessionLocal() as db:
         # Bypass RLS for setup — is_admin grants full access to RLS-protected tables
-        await db.execute(text("SELECT set_config('app.is_admin', 'true', false)"))
+        _bind_rls_context(db, None, True)
         result = await db.execute(select(User).where(User.email == _TEST_USER_EMAIL))
         existing = result.scalar_one_or_none()
         if existing is None:
@@ -154,12 +155,7 @@ async def clean_tables():
 async def override_get_db():
     """Test DB session with admin bypass so RLS does not interfere with test data setup."""
     async with _TestingSessionLocal() as session:
-        await session.execute(text("SELECT set_config('app.is_admin', 'true', false)"))
-        if _test_user is not None:
-            await session.execute(
-                text("SELECT set_config('app.user_id', :uid, false)"),
-                {"uid": str(_test_user.id)},
-            )
+        _bind_rls_context(session, _test_user.id if _test_user else None, True)
         yield session
 
 
@@ -182,12 +178,7 @@ async def client():
 async def db_session() -> AsyncSession:
     """Direct DB session with admin RLS bypass and test user context."""
     async with _TestingSessionLocal() as session:
-        await session.execute(text("SELECT set_config('app.is_admin', 'true', false)"))
-        if _test_user is not None:
-            await session.execute(
-                text("SELECT set_config('app.user_id', :uid, false)"),
-                {"uid": str(_test_user.id)},
-            )
+        _bind_rls_context(session, _test_user.id if _test_user else None, True)
         yield session
 
 
