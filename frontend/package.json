@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@capacitor-community/generic-oauth2": "^6.1.0",
-    "@capacitor/android": "^6.0",
+    "@capacitor/android": "^6.2",
     "@capacitor/cli": "^6.0",
     "@capacitor/core": "^6.0",
     "@capacitor/ios": "^6.0",
