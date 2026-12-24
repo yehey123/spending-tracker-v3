@@ -157,6 +157,10 @@ async def register(
     response: Response,
     db: AsyncSession = Depends(get_db),
 ) -> TokenResponse:
+    # Invite gate: checked first so uninvited callers cannot probe for existing emails.
+    if not body.invite_token and not settings.allow_open_registration:
+        raise HTTPException(status_code=403, detail="An invite is required to register.")
+
     existing = await db.execute(select(User).where(User.email == body.email))
     if existing.scalar_one_or_none():
         raise HTTPException(status_code=409, detail="Email already registered")
@@ -292,6 +296,10 @@ async def google_callback(
         user_result = await db.execute(select(User).where(User.email == email))
         user = user_result.scalar_one_or_none()
         if user is None:
+            # Same invite gate as /register: Google sign-in never creates an
+            # account on an invite-only deployment, it only links existing ones.
+            if not settings.allow_open_registration:
+                raise HTTPException(status_code=403, detail="An invite is required to register.")
             user = User(email=email, display_name=display_name)
             db.add(user)
             await db.flush()

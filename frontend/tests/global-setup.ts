@@ -16,7 +16,7 @@ async function setup() {
 
   const apiCtx = await request.newContext();
 
-  // 1. Register E2E user — invite_token is optional; first user bypasses gate.
+  // 1. Register E2E user — needs ALLOW_OPEN_REGISTRATION=true on the backend.
   //    409 = already exists, ignore.
   const registerRes = await apiCtx.post(`${apiBase}/auth/register`, {
     data: { email, password },
