@@ -69,7 +69,7 @@ async def request_access(
     try:
         await db.flush()  # get req.id without committing
         await send_operator_request_email(
-            operator_email=settings.smtp_user,
+            operator_email=settings.operator_email or settings.smtp_user,
             request_id=req.id,
             applicant_email=req.email,
             reason=req.reason,

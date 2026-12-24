@@ -55,6 +55,28 @@ async def test_request_access_creates_pending_row(client, db_session):
 
 
 @pytest.mark.asyncio
+async def test_request_access_sends_to_operator_email_when_set(client, monkeypatch):
+    monkeypatch.setattr(settings, "operator_email", "ops-inbox@example.com")
+    monkeypatch.setattr(settings, "smtp_user", "sender@example.com")
+    send = AsyncMock()
+    with patch("src.api.routes.invite.send_operator_request_email", send):
+        res = await client.post("/request-access", json={"email": "operator-route@example.com"})
+    assert res.status_code == 202
+    assert send.await_args.kwargs["operator_email"] == "ops-inbox@example.com"
+
+
+@pytest.mark.asyncio
+async def test_request_access_falls_back_to_smtp_user(client, monkeypatch):
+    monkeypatch.setattr(settings, "operator_email", "")
+    monkeypatch.setattr(settings, "smtp_user", "sender@example.com")
+    send = AsyncMock()
+    with patch("src.api.routes.invite.send_operator_request_email", send):
+        res = await client.post("/request-access", json={"email": "fallback-route@example.com"})
+    assert res.status_code == 202
+    assert send.await_args.kwargs["operator_email"] == "sender@example.com"
+
+
+@pytest.mark.asyncio
 async def test_request_access_email_failure_returns_502(client, db_session):
     """POST /request-access returns 502 when operator email fails, and does not persist the row."""
     with patch(
