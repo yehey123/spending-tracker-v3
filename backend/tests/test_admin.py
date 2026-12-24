@@ -243,3 +243,11 @@ async def test_bootstrap_promotes_first_user(test_user, db_session):
     assert res.status_code == 200
     body = res.json()
     assert body["email"] == test_user.email
+
+
+@pytest.mark.asyncio
+async def test_non_admin_cannot_unlock():
+    non_admin = await _create_user("nonadmin_unlock@test.com")
+    async with _as_non_admin(non_admin) as c:
+        res = await c.post(f"/admin/users/{non_admin.id}/unlock")
+    assert res.status_code == 403

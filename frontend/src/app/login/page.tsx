@@ -24,7 +24,7 @@ export default function LoginPage() {
 
     setLoading(false);
     if (result?.error) {
-      setError("Invalid email or password.");
+      setError("Invalid email or password. Too many wrong attempts lock the account for 30 days, or until an admin unlocks it.");
     } else {
       router.push("/");
     }
