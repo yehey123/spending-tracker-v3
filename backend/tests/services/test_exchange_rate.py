@@ -196,3 +196,14 @@ async def test_get_supported_currencies_uses_in_process_cache(tmp_path):
 
     # HTTP called exactly once
     assert mock_get.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_init_db_creates_missing_parent_directory(tmp_path):
+    """Startup must work where no volume provides the rates directory (Cloud Run)."""
+    from src.domain.services.exchange_rate import ExchangeRateService
+
+    svc = ExchangeRateService()
+    svc._db_path = str(tmp_path / "missing" / "rates" / "rates.db")
+    await svc.init_db()
+    assert (tmp_path / "missing" / "rates" / "rates.db").exists()
