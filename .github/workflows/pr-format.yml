@@ -14,6 +14,8 @@ concurrency:
 jobs:
   pr-format:
     name: PR format
+    # Dependabot writes its own titles and descriptions. A skipped job still satisfies a required check.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
