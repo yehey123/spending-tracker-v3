@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 from datetime import UTC
 import logging
+from pathlib import Path
 from typing import Any
 
 import aiosqlite
@@ -43,7 +44,12 @@ class ExchangeRateService:
     # ------------------------------------------------------------------
 
     async def init_db(self) -> None:
-        """Create the exchange_rates table if it does not yet exist (idempotent)."""
+        """Create the exchange_rates table if it does not yet exist (idempotent).
+
+        Creates the parent directory too: outside Docker Compose (e.g. Cloud Run)
+        no volume provides it and SQLite cannot open the file without it.
+        """
+        Path(self._db_path).parent.mkdir(parents=True, exist_ok=True)
         async with aiosqlite.connect(self._db_path) as db:
             await db.execute(_CREATE_TABLE_SQL)
             await db.commit()
