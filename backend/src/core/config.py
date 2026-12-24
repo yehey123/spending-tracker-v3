@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     # JWT signing secret (core/auth.py). Must be ≥ 32 chars in production.
     jwt_secret: str = ""
 
+    # Registration is invite-only unless this is true. Local dev / E2E only —
+    # never enable it on a public deployment.
+    allow_open_registration: bool = False
+
     # Access-token lifetime in minutes (env ACCESS_TOKEN_EXPIRE_MINUTES). Default 15.
     access_token_expire_minutes: int = 15
 

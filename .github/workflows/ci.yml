@@ -110,6 +110,8 @@ jobs:
           echo "JWT_SECRET=ci-e2e-throwaway-jwt-secret-not-for-production" >> .env
           echo "APP_SECRET=ci-e2e-throwaway-app-secret-not-for-production" >> .env
           echo "ADMIN_LINK_SECRET=ci-e2e-throwaway-admin-link-secret-not-for-production" >> .env
+          # E2E setup registers its users directly, without an invite.
+          echo "ALLOW_OPEN_REGISTRATION=true" >> .env
 
       - name: Start full stack
         run: docker compose up -d --build
