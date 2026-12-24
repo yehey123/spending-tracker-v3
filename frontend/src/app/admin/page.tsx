@@ -9,6 +9,7 @@ interface AdminUser {
   is_admin: boolean;
   is_active: boolean;
   created_at: string;
+  login_locked_until: string | null;
 }
 
 export default function AdminPage() {
@@ -35,6 +36,11 @@ export default function AdminPage() {
     fetchUsers();
   };
 
+  const unlock = async (userId: string) => {
+    await api.post(`/admin/users/${userId}/unlock`, {});
+    fetchUsers();
+  };
+
   if (loading) return <p>Loading users…</p>;
   if (error) return <p style={{ color: 'red' }}>Error: {error}</p>;
 
@@ -55,7 +61,14 @@ export default function AdminPage() {
               <td style={{ padding: '0.5rem' }}>{u.email}</td>
               <td style={{ padding: '0.5rem' }}>{u.display_name ?? '—'}</td>
               <td style={{ padding: '0.5rem' }}>{u.is_admin ? '✓' : ''}</td>
-              <td style={{ padding: '0.5rem' }}>{u.is_active ? 'Active' : 'Deactivated'}</td>
+              <td style={{ padding: '0.5rem' }}>
+                {u.is_active ? 'Active' : 'Deactivated'}
+                {u.login_locked_until && (
+                  <div style={{ color: '#dc2626' }}>
+                    Login locked until {new Date(u.login_locked_until).toLocaleDateString()}
+                  </div>
+                )}
+              </td>
               <td style={{ padding: '0.5rem' }}>{new Date(u.created_at).toLocaleDateString()}</td>
               <td style={{ padding: '0.5rem' }}>
                 <button
@@ -71,6 +84,22 @@ export default function AdminPage() {
                 >
                   {u.is_active ? 'Deactivate' : 'Reactivate'}
                 </button>
+                {u.login_locked_until && (
+                  <button
+                    onClick={() => unlock(u.id)}
+                    style={{
+                      marginLeft: '0.5rem',
+                      padding: '0.25rem 0.75rem',
+                      background: '#2563eb',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '4px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Unlock login
+                  </button>
+                )}
               </td>
             </tr>
           ))}

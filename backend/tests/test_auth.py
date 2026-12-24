@@ -12,8 +12,10 @@ Spec:
 from unittest.mock import AsyncMock, patch
 
 import pytest
+import pytest_asyncio
 from sqlalchemy import select
 
+from src.core.auth import hash_password
 from src.core.config import settings
 from src.domain.models.user import User
 
@@ -127,3 +129,83 @@ async def test_google_callback_does_not_create_uninvited_user(client, db_session
     assert res.status_code == 403
     found = await db_session.execute(select(User).where(User.email == "stranger@gmail.com"))
     assert found.scalar_one_or_none() is None
+
+
+# ── Login attempt limit ─────────────────────────────────────────────────────
+
+LOCK_EMAIL = "lock_test@test.com"
+RIGHT = "StrongPass1!"
+
+
+@pytest_asyncio.fixture
+async def lock_user(db_session) -> User:
+    user = User(email=LOCK_EMAIL, password_hash=hash_password(RIGHT))
+    db_session.add(user)
+    await db_session.commit()
+    return user
+
+
+async def _login(client, password: str) -> int:
+    res = await client.post("/auth/login", json={"email": LOCK_EMAIL, "password": password})
+    return res.status_code
+
+
+async def _fail(client, times: int) -> None:
+    for _ in range(times):
+        assert await _login(client, "wrong") == 401
+
+
+@pytest.mark.asyncio
+async def test_login_locks_for_a_month_after_five_failures(client, db_session, lock_user) -> None:
+    from datetime import datetime, timedelta, timezone
+
+    await _fail(client, 5)
+    assert await _login(client, RIGHT) == 401
+
+    await db_session.refresh(lock_user)
+    remaining = lock_user.login_locked_until - datetime.now(tz=timezone.utc)
+    assert timedelta(days=29) < remaining <= timedelta(days=30)
+
+
+@pytest.mark.asyncio
+async def test_parallel_guesses_are_all_counted(client, db_session, lock_user) -> None:
+    import asyncio
+
+    await asyncio.gather(*(_login(client, "wrong") for _ in range(5)))
+    await db_session.refresh(lock_user)
+    assert lock_user.failed_login_count == 5
+
+
+@pytest.mark.asyncio
+async def test_correct_login_clears_failures(client, lock_user) -> None:
+    await _fail(client, 4)
+    assert await _login(client, RIGHT) == 200
+    await _fail(client, 4)
+    assert await _login(client, RIGHT) == 200
+
+
+@pytest.mark.asyncio
+async def test_lock_ends_and_count_restarts_after_reset_time(client, db_session, lock_user) -> None:
+    from datetime import datetime, timedelta, timezone
+
+    await _fail(client, 5)
+    await db_session.refresh(lock_user)
+    lock_user.failed_login_reset_at = datetime.now(tz=timezone.utc) - timedelta(seconds=1)
+    await db_session.commit()
+
+    await _fail(client, 1)
+    await db_session.refresh(lock_user)
+    assert lock_user.failed_login_count == 1
+    assert await _login(client, RIGHT) == 200
+
+
+@pytest.mark.asyncio
+async def test_admin_sees_lock_and_can_unlock(client, lock_user) -> None:
+    await _fail(client, 5)
+    users = (await client.get("/admin/users")).json()["users"]
+    assert next(u for u in users if u["email"] == LOCK_EMAIL)["login_locked_until"]
+
+    res = await client.post(f"/admin/users/{lock_user.id}/unlock")
+    assert res.status_code == 200
+    assert res.json()["login_locked_until"] is None
+    assert await _login(client, RIGHT) == 200

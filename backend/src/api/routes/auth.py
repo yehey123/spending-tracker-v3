@@ -185,12 +185,22 @@ async def login(
     response: Response,
     db: AsyncSession = Depends(get_db),
 ) -> TokenResponse:
-    result = await db.execute(select(User).where(User.email == body.email))
+    # Row lock: parallel guesses are counted one by one and cannot slip past the limit.
+    result = await db.execute(select(User).where(User.email == body.email).with_for_update())
     user = result.scalar_one_or_none()
     if user is None or user.password_hash is None:
         raise HTTPException(status_code=401, detail="Invalid credentials")
-    if not verify_password(body.password, user.password_hash):
+    # Same reply when locked, so guessing never reveals a lock or a correct password.
+    password_ok = verify_password(body.password, user.password_hash)
+    if user.login_locked_until is not None:
         raise HTTPException(status_code=401, detail="Invalid credentials")
+    if not password_ok:
+        user.record_failed_login()
+        if user.login_locked_until is not None:
+            logger.warning("Login locked for user %s after repeated wrong passwords", user.id)
+        await db.commit()
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    user.clear_failed_logins()
     return await _issue_tokens(user, db, response, request, device_name=body.device_name)
 
 

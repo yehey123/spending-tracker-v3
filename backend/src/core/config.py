@@ -49,6 +49,11 @@ class Settings(BaseSettings):
     # never enable it on a public deployment.
     allow_open_registration: bool = False
 
+    # Wrong passwords allowed per account before login locks, and for how many days the
+    # count and the lock last. A correct login or an admin unlock clears both.
+    login_max_attempts: int = 5
+    login_lock_days: int = 30
+
     # Access-token lifetime in minutes (env ACCESS_TOKEN_EXPIRE_MINUTES). Default 15.
     access_token_expire_minutes: int = 15
 

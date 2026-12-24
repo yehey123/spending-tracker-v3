@@ -1,4 +1,4 @@
-"""Admin-only endpoints: user listing, activate/deactivate, resend-invite."""
+"""Admin-only endpoints: user listing, activate/deactivate, unlock login, resend-invite."""
 
 from __future__ import annotations
 
@@ -32,6 +32,7 @@ class UserOut(BaseModel):
     is_admin: bool
     is_active: bool
     created_at: datetime
+    login_locked_until: datetime | None = None
 
     model_config = {"from_attributes": True}
 
@@ -85,6 +86,22 @@ async def reactivate_user(
         return user  # idempotent
 
     user.is_active = True
+    await db.commit()
+    await db.refresh(user)
+    return user
+
+
+@router.post("/users/{user_id}/unlock", response_model=UserOut)
+async def unlock_user(
+    user_id: uuid.UUID,
+    admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    """Clear the failed-login count and any lock. Idempotent."""
+    user = await db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found.")
+    user.clear_failed_logins()
     await db.commit()
     await db.refresh(user)
     return user
