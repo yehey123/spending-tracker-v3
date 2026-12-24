@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import datetime
+from datetime import UTC
 import logging
+from pathlib import Path
 from typing import Any
 
 import aiosqlite
@@ -42,7 +44,12 @@ class ExchangeRateService:
     # ------------------------------------------------------------------
 
     async def init_db(self) -> None:
-        """Create the exchange_rates table if it does not yet exist (idempotent)."""
+        """Create the exchange_rates table if it does not yet exist (idempotent).
+
+        Creates the parent directory too: outside Docker Compose (e.g. Cloud Run)
+        no volume provides it and SQLite cannot open the file without it.
+        """
+        Path(self._db_path).parent.mkdir(parents=True, exist_ok=True)
         async with aiosqlite.connect(self._db_path) as db:
             await db.execute(_CREATE_TABLE_SQL)
             await db.commit()
@@ -97,7 +104,7 @@ class ExchangeRateService:
             logger.warning("Frankfurter response missing rate for %s on %s→%s", date, base, quote)
             return None
 
-        fetched_at = datetime.datetime.utcnow().isoformat()
+        fetched_at = datetime.datetime.now(UTC).isoformat()
         await self._upsert_rate(date, base, quote, rate, fetched_at)
         if rate != 0:
             await self._upsert_rate(date, quote, base, 1.0 / rate, fetched_at)
@@ -170,7 +177,7 @@ class ExchangeRateService:
         all_dates = set(rates.keys())
         already_cached = await self._cached_dates(base, quote, all_dates)
 
-        fetched_at = datetime.datetime.utcnow().isoformat()
+        fetched_at = datetime.datetime.now(UTC).isoformat()
         fetched = 0
         skipped_cached = 0
 

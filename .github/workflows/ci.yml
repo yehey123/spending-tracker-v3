@@ -105,18 +105,23 @@ jobs:
           echo "DB_USER=${{ secrets.CI_DB_USER }}" >> .env
           echo "DB_PASSWORD=${{ secrets.CI_DB_PASSWORD }}" >> .env
           echo "DATABASE_URL=postgresql+asyncpg://${{ secrets.CI_DB_USER }}:${{ secrets.CI_DB_PASSWORD }}@db:5432/spending_tracker" >> .env
+          # Throwaway, non-sensitive test values for an ephemeral CI stack. The backend
+          # reads these from .env (env_file); JWT_SECRET is required to issue tokens.
+          echo "JWT_SECRET=ci-e2e-throwaway-jwt-secret-not-for-production" >> .env
+          echo "APP_SECRET=ci-e2e-throwaway-app-secret-not-for-production" >> .env
+          echo "ADMIN_LINK_SECRET=ci-e2e-throwaway-admin-link-secret-not-for-production" >> .env
+          # E2E setup registers its users directly, without an invite.
+          echo "ALLOW_OPEN_REGISTRATION=true" >> .env
 
       - name: Start full stack
-        env:
-          APP_SECRET: ${{ secrets.APP_SECRET }}
         run: docker compose up -d --build
         # Backend CMD now runs "alembic upgrade head && uvicorn ..." so migrations
         # are applied automatically before the service becomes healthy.
 
       - name: Wait for stack to be healthy
         run: |
-          # Use 127.0.0.1 — Ubuntu 24 resolves 'localhost' to ::1 (IPv6) but Docker publishes on 0.0.0.0 (IPv4)
-          timeout 300 bash -c 'until curl -sf http://127.0.0.1/api/health | grep -q "healthy"; do sleep 2; done'
+          # /api/health queries all required DB tables — a 200+body confirms migrations ran
+          timeout 180 bash -c 'until curl -sf http://localhost/api/health | grep -q "healthy"; do sleep 1; done'
 
       - name: Run Playwright tests
         working-directory: frontend
@@ -125,22 +130,21 @@ jobs:
           CI: "true"
         run: npx playwright test
 
-      - name: Dump backend logs on failure
-        if: failure()
+      # Flaky tests pass on retry, so dump logs every run to keep backend tracebacks.
+      - name: Dump stack logs
+        if: always()
         run: |
-          echo "=== docker compose ps ==="
-          docker compose ps
-          echo "=== backend logs (last 150 lines) ==="
-          docker compose logs backend --tail 150
-          echo "=== nginx logs ==="
-          docker compose logs nginx --tail 30
+          mkdir -p frontend/test-results
+          docker compose logs --no-color --timestamps backend > frontend/test-results/backend.log 2>&1 || true
 
       - name: Upload Playwright report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
-          path: frontend/playwright-report/
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
           retention-days: 7
 
       - name: Tear down stack
@@ -169,15 +173,9 @@ jobs:
         working-directory: frontend
         run: npm install
 
-      - name: Remove server-only API routes for static export
-        working-directory: frontend
-        run: rm -rf src/app/api
-
       - name: Build web assets for Capacitor
         working-directory: frontend
-        env:
-          CAPACITOR_BUILD: "1"
-        run: npm run build
+        run: npm run build:capacitor
 
       - name: Sync Capacitor Android
         working-directory: frontend
@@ -196,7 +194,7 @@ jobs:
 
   android-maestro:
     name: Android Maestro E2E
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     needs: android-build
 
     steps:
@@ -208,43 +206,26 @@ jobs:
           name: android-debug-apk
           path: apk/
 
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
       - name: Install Maestro
         run: |
           curl -Ls "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> $GITHUB_PATH
 
-      - name: Install emulator system dependencies
-        run: sudo apt-get install -y libpulse0
-
+      # Runner images no longer grant /dev/kvm by default; without it the emulator falls back to -accel off and never boots.
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Diagnose KVM and CPU
-        run: |
-          ls -l /dev/kvm
-          grep -cE 'vmx|svm' /proc/cpuinfo
-
       - name: Run Maestro on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 29
+          api-level: 34
           arch: x86_64
-          emulator-options: "-no-snapshot -no-audio -no-boot-anim -no-window -gpu swiftshader_indirect"
-          disable-animations: true
           script: |
             adb install apk/app-debug.apk
             maestro test .maestro/smoke.yaml
-        env:
-          MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000"
 
   ios-build:
     name: iOS Build (Simulator)
@@ -262,15 +243,9 @@ jobs:
         working-directory: frontend
         run: npm install
 
-      - name: Remove server-only API routes for static export
-        working-directory: frontend
-        run: rm -rf src/app/api
-
       - name: Build web assets for Capacitor
         working-directory: frontend
-        env:
-          CAPACITOR_BUILD: "1"
-        run: npm run build
+        run: npm run build:capacitor
 
       - name: Sync Capacitor iOS
         working-directory: frontend
