@@ -10,4 +10,4 @@ numpy>=1.26
 pytesseract>=0.3
 pdfplumber>=0.11
 aiofiles>=23.0
-cryptography>=42.0
+cryptography>=50.0.0
