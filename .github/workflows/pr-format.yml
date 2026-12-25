@@ -1,0 +1,65 @@
+name: PR format
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-format-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  reformat-dependabot:
+    name: Reformat Dependabot PR
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # An edit made with GITHUB_TOKEN does not trigger a new run, so the check job below reads the live text itself.
+      - name: Rewrite Dependabot title and body
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 .github/scripts/format_dependabot_pr.py
+
+  pr-format:
+    name: PR format
+    needs: reformat-dependabot
+    # Still runs when the reformat job is skipped or fails, so this required check always reports.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Test PR format scripts
+        run: |
+          python3 .github/scripts/test_check_pr.py
+          python3 .github/scripts/test_format_dependabot_pr.py
+
+      # The event payload is stale after a reformat, so the check reads the live title and body.
+      - name: Check PR title and body
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          PR_TITLE="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq .title)"
+          PR_BODY="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.body // ""')"
+          export PR_TITLE PR_BODY
+          python3 .github/scripts/check_pr.py
