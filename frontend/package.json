@@ -14,14 +14,14 @@
   },
   "dependencies": {
     "@capacitor-community/generic-oauth2": "^6.1.0",
-    "@capacitor/android": "^6.0",
-    "@capacitor/cli": "^6.0",
-    "@capacitor/core": "^6.0",
-    "@capacitor/ios": "^6.0",
+    "@capacitor/android": "^6.2",
+    "@capacitor/cli": "^6.2",
+    "@capacitor/core": "^6.2",
+    "@capacitor/ios": "^6.2",
     "@capacitor/preferences": "^6.0.0",
     "@ducanh2912/next-pwa": "^10.2.9",
-    "@tanstack/react-query": "^5.0",
-    "lucide-react": "^0.400",
+    "@tanstack/react-query": "^5.108",
+    "lucide-react": "^0.577",
     "next": "^14.2",
     "next-auth": "^5.0.0-beta.32",
     "react": "^18.3",
@@ -30,14 +30,14 @@
     "recharts": "^2.12"
   },
   "devDependencies": {
-    "@playwright/test": "^1.61.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24",
     "@types/react": "^18",
     "@types/react-dom": "^18",
-    "autoprefixer": "^10.4",
+    "autoprefixer": "^10.7",
     "eslint": "^8",
     "eslint-config-next": "^14.2",
-    "postcss": "^8.4",
+    "postcss": "^8.5",
     "tailwindcss": "^3.4",
     "typescript": "^5.4"
   }
