@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     # Model selection — applies to whichever OCR/AI provider is active
     ai_model: str | None = None
     gemini_api_key: str | None = None
-    google_project_id: str | None = None   # Vertex AI project
+    google_project_id: str | None = None  # Vertex AI project
     google_location: str = "us-central1"  # Vertex AI region
 
     # Ollama (OCR_PROVIDER=ollama) — any OpenAI-compatible /v1 endpoint. Default = the
@@ -64,8 +64,8 @@ class Settings(BaseSettings):
     # Gmail SMTP (E11 — invite gate)
     smtp_host: str = "smtp.gmail.com"
     smtp_port: int = 587
-    smtp_user: str = ""          # e.g. spendingtracker.noreply@gmail.com
-    smtp_password: str = ""      # Gmail App Password (16-char, no spaces)
+    smtp_user: str = ""  # e.g. spendingtracker.noreply@gmail.com
+    smtp_password: str = ""  # Gmail App Password (16-char, no spaces)
     # Inbox that receives access requests (env OPERATOR_EMAIL). Empty falls back to smtp_user.
     operator_email: str = ""
 

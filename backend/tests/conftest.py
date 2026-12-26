@@ -28,9 +28,13 @@ from src.main import app
 _DB_HOST = os.environ.get("TEST_DB_HOST", "db")
 _DB_USER = os.environ.get("DB_USER", "user")
 _DB_PASSWORD = os.environ.get("DB_PASSWORD", "password")
-TEST_DB_URL = f"postgresql+asyncpg://{_DB_USER}:{_DB_PASSWORD}@{_DB_HOST}:5432/spending_tracker_test"
+TEST_DB_URL = (
+    f"postgresql+asyncpg://{_DB_USER}:{_DB_PASSWORD}@{_DB_HOST}:5432/spending_tracker_test"
+)
 TEST_DB_RAW = f"postgresql://{_DB_USER}:{_DB_PASSWORD}@{_DB_HOST}:5432/spending_tracker_test"
-TEST_DB_ASYNCPG = f"postgresql+asyncpg://{_DB_USER}:{_DB_PASSWORD}@{_DB_HOST}:5432/spending_tracker_test"
+TEST_DB_ASYNCPG = (
+    f"postgresql+asyncpg://{_DB_USER}:{_DB_PASSWORD}@{_DB_HOST}:5432/spending_tracker_test"
+)
 
 _TEST_USER_ID = uuid.UUID("00000000-0000-0000-0000-000000000001")
 _TEST_USER_EMAIL = "testuser@test.com"
@@ -115,8 +119,11 @@ async def setup_db():
                     "INSERT INTO users (id, email, password_hash, is_admin) "
                     "VALUES (:id, :email, :pw, true) ON CONFLICT DO NOTHING"
                 ),
-                {"id": str(_TEST_USER_ID), "email": _TEST_USER_EMAIL,
-                 "pw": hash_password("testpassword")},
+                {
+                    "id": str(_TEST_USER_ID),
+                    "email": _TEST_USER_EMAIL,
+                    "pw": hash_password("testpassword"),
+                },
             )
             await db.commit()
             result2 = await db.execute(select(User).where(User.email == _TEST_USER_EMAIL))
@@ -144,9 +151,7 @@ async def clean_tables():
             "RESTART IDENTITY CASCADE"
         )
         # Remove any extra users created by individual auth tests; keep the shared test user
-        await conn.execute(
-            f"DELETE FROM users WHERE email != '{_TEST_USER_EMAIL}'"
-        )
+        await conn.execute(f"DELETE FROM users WHERE email != '{_TEST_USER_EMAIL}'")
     finally:
         await conn.close()
 

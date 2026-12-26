@@ -52,5 +52,7 @@ if __name__ == "__main__":
         sys.exit("Usage: python -m scripts.create_admin you@example.com")
     pw = os.environ.get("ADMIN_PASSWORD") or getpass.getpass("Password: ")
     if len(pw) < MIN_PASSWORD_LENGTH or len(pw.encode()) > 72:
-        sys.exit(f"Password must be at least {MIN_PASSWORD_LENGTH} characters and at most 72 bytes.")
+        sys.exit(
+            f"Password must be at least {MIN_PASSWORD_LENGTH} characters and at most 72 bytes."
+        )
     asyncio.run(_main(sys.argv[1], pw))

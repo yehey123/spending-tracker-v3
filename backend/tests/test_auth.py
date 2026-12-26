@@ -146,13 +146,15 @@ async def test_google_callback_does_not_create_uninvited_user(client, db_session
 @pytest.mark.parametrize(
     ("state", "headers"),
     [
-        ("forged", _state_cookie()),        # mismatch
-        ("é", _state_cookie()),              # non-ASCII mismatch must not raise
-        ("", _state_cookie("")),             # empty state and empty cookie
-        (GOOGLE_STATE, {}),                  # cookie missing
+        ("forged", _state_cookie()),  # mismatch
+        ("é", _state_cookie()),  # non-ASCII mismatch must not raise
+        ("", _state_cookie("")),  # empty state and empty cookie
+        (GOOGLE_STATE, {}),  # cookie missing
     ],
 )
-async def test_google_callback_rejects_bad_state_before_calling_google(client, state, headers) -> None:
+async def test_google_callback_rejects_bad_state_before_calling_google(
+    client, state, headers
+) -> None:
     fetch = AsyncMock()
     with patch("src.api.routes.auth.fetch_google_userinfo", fetch):
         res = await client.get(
@@ -167,7 +169,9 @@ async def test_google_callback_rejects_bad_state_before_calling_google(client, s
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("verified", [False, "false", None])
-async def test_google_callback_requires_verified_email_to_link(client, db_session, verified) -> None:
+async def test_google_callback_requires_verified_email_to_link(
+    client, db_session, verified
+) -> None:
     email = f"unverified-{verified}@gmail.com"
     user = User(email=email, display_name="U")
     db_session.add(user)
@@ -239,8 +243,9 @@ async def test_google_login_sets_state_cookie(client) -> None:
         def create_authorization_url(self, endpoint):
             return "https://accounts.example.test/auth?state=xyz", "xyz"
 
-    with patch("httpx.AsyncClient", _FakeHttp), patch(
-        "src.api.routes.auth.make_google_client", return_value=_FakeOAuth()
+    with (
+        patch("httpx.AsyncClient", _FakeHttp),
+        patch("src.api.routes.auth.make_google_client", return_value=_FakeOAuth()),
     ):
         res = await client.get("/auth/google")
     assert res.status_code == 200
