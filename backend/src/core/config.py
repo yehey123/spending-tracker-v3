@@ -66,6 +66,8 @@ class Settings(BaseSettings):
     smtp_port: int = 587
     smtp_user: str = ""          # e.g. spendingtracker.noreply@gmail.com
     smtp_password: str = ""      # Gmail App Password (16-char, no spaces)
+    # Inbox that receives access requests (env OPERATOR_EMAIL). Empty falls back to smtp_user.
+    operator_email: str = ""
 
     # Public base URL used in email links (E11). Set in production env.
     app_base_url: str = "http://localhost:8000"

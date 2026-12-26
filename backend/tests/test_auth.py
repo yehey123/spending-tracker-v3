@@ -17,7 +17,7 @@ from sqlalchemy import select
 
 from src.core.auth import hash_password
 from src.core.config import settings
-from src.domain.models.user import User
+from src.domain.models.user import OAuthAccount, User
 
 
 @pytest.fixture
@@ -120,15 +120,137 @@ async def test_register_with_bogus_invite_rejected(client) -> None:
     assert res.status_code == 400
 
 
+GOOGLE_STATE = "state-abc"
+
+
+def _state_cookie(value: str = GOOGLE_STATE) -> dict:
+    return {"Cookie": f"oauth_state={value}"}
+
+
 @pytest.mark.asyncio
 async def test_google_callback_does_not_create_uninvited_user(client, db_session) -> None:
     """Google sign-in must not bypass the invite gate."""
-    info = {"sub": "g-1", "email": "stranger@gmail.com", "name": "S"}
+    info = {"sub": "g-1", "email": "stranger@gmail.com", "name": "S", "email_verified": True}
     with patch("src.api.routes.auth.fetch_google_userinfo", AsyncMock(return_value=info)):
-        res = await client.get("/auth/google/callback", params={"code": "c", "state": "s"})
+        res = await client.get(
+            "/auth/google/callback",
+            params={"code": "c", "state": GOOGLE_STATE},
+            headers=_state_cookie(),
+        )
     assert res.status_code == 403
     found = await db_session.execute(select(User).where(User.email == "stranger@gmail.com"))
     assert found.scalar_one_or_none() is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("state", "headers"),
+    [
+        ("forged", _state_cookie()),        # mismatch
+        ("é", _state_cookie()),              # non-ASCII mismatch must not raise
+        ("", _state_cookie("")),             # empty state and empty cookie
+        (GOOGLE_STATE, {}),                  # cookie missing
+    ],
+)
+async def test_google_callback_rejects_bad_state_before_calling_google(client, state, headers) -> None:
+    fetch = AsyncMock()
+    with patch("src.api.routes.auth.fetch_google_userinfo", fetch):
+        res = await client.get(
+            "/auth/google/callback",
+            params={"code": "c", "state": state},
+            headers=headers,
+        )
+    assert res.status_code == 400
+    assert res.json()["detail"] == "Invalid OAuth state."
+    fetch.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("verified", [False, "false", None])
+async def test_google_callback_requires_verified_email_to_link(client, db_session, verified) -> None:
+    email = f"unverified-{verified}@gmail.com"
+    user = User(email=email, display_name="U")
+    db_session.add(user)
+    await db_session.commit()
+    info = {"sub": f"g-unv-{verified}", "email": email, "name": "U"}
+    if verified is not None:
+        info["email_verified"] = verified
+    with patch("src.api.routes.auth.fetch_google_userinfo", AsyncMock(return_value=info)):
+        res = await client.get(
+            "/auth/google/callback",
+            params={"code": "c", "state": GOOGLE_STATE},
+            headers=_state_cookie(),
+        )
+    assert res.status_code == 403
+    assert res.json()["detail"] == "Google email is not verified."
+    link = await db_session.execute(
+        select(OAuthAccount).where(OAuthAccount.provider_sub == f"g-unv-{verified}")
+    )
+    assert link.scalar_one_or_none() is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("verified", [True, "true"])
+async def test_google_callback_links_verified_existing_user(client, db_session, verified) -> None:
+    email = f"verified-{verified}@gmail.com"
+    user = User(email=email, display_name="V")
+    db_session.add(user)
+    await db_session.commit()
+    await db_session.refresh(user)
+    info = {"sub": f"g-ver-{verified}", "email": email, "name": "V", "email_verified": verified}
+    with patch("src.api.routes.auth.fetch_google_userinfo", AsyncMock(return_value=info)):
+        res = await client.get(
+            "/auth/google/callback",
+            params={"code": "c", "state": GOOGLE_STATE},
+            headers=_state_cookie(),
+        )
+    assert res.status_code == 200
+    assert "access_token" in res.json()
+    link = await db_session.execute(
+        select(OAuthAccount).where(OAuthAccount.provider_sub == f"g-ver-{verified}")
+    )
+    assert link.scalar_one().user_id == user.id
+    assert any(h.startswith('oauth_state=""') for h in res.headers.get_list("set-cookie"))
+
+
+@pytest.mark.asyncio
+async def test_google_login_sets_state_cookie(client) -> None:
+    class _Discovery:
+        def json(self) -> dict:
+            return {"authorization_endpoint": "https://accounts.example.test/auth"}
+
+    class _FakeHttp:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc) -> bool:
+            return False
+
+        async def get(self, url):
+            return _Discovery()
+
+    class _FakeOAuth:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc) -> bool:
+            return False
+
+        def create_authorization_url(self, endpoint):
+            return "https://accounts.example.test/auth?state=xyz", "xyz"
+
+    with patch("httpx.AsyncClient", _FakeHttp), patch(
+        "src.api.routes.auth.make_google_client", return_value=_FakeOAuth()
+    ):
+        res = await client.get("/auth/google")
+    assert res.status_code == 200
+    assert res.json() == {"url": "https://accounts.example.test/auth?state=xyz", "state": "xyz"}
+    cookie = next(h for h in res.headers.get_list("set-cookie") if h.startswith("oauth_state=xyz"))
+    assert "HttpOnly" in cookie
+    assert "SameSite=lax" in cookie
+    assert "Max-Age=600" in cookie
+    assert "Path=/" in cookie
+    assert ("Secure" in cookie) == (settings.app_env == "production")
 
 
 # ── Login attempt limit ─────────────────────────────────────────────────────

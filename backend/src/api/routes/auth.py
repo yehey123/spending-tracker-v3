@@ -1,6 +1,7 @@
 """Auth routes: register, login, token refresh, Google OAuth, logout, sessions."""
 
 import hashlib
+import hmac
 import logging
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -31,6 +32,7 @@ REFRESH_TOKEN_EXPIRE_DAYS = 7
 REFRESH_TOKEN_ABSOLUTE_DAYS = 30
 INVITE_TOKEN_EXPIRE_HOURS = 24
 GOOGLE_DISCOVERY_URL = "https://accounts.google.com/.well-known/openid-configuration"
+OAUTH_STATE_MAX_AGE_SECONDS = 600
 
 
 # ── Schemas ─────────────────────────────────────────────────────────────────
@@ -85,6 +87,24 @@ def _access_cookie_kwargs() -> dict:
         max_age=settings.access_token_expire_minutes * 60,
         path="/",
     )
+
+
+def _oauth_state_cookie_kwargs(value: str) -> dict:
+    return dict(
+        key="oauth_state",
+        value=value,
+        httponly=True,
+        secure=settings.app_env == "production",
+        samesite="lax",  # Google's return is a cross-site top-level GET; Strict would drop it
+        max_age=OAUTH_STATE_MAX_AGE_SECONDS,
+        path="/",
+    )
+
+
+def _oauth_state_matches(query_state: str, cookie_state: str | None) -> bool:
+    if not query_state or not cookie_state:
+        return False
+    return hmac.compare_digest(query_state.encode(), cookie_state.encode())
 
 
 def _derive_device_name(request: Request) -> str | None:
@@ -271,12 +291,13 @@ async def refresh_token(
 
 
 @router.get("/google")
-async def google_login() -> dict:
+async def google_login(response: Response) -> dict:
     import httpx as _httpx
     async with _httpx.AsyncClient() as hc:
         discovery = (await hc.get(GOOGLE_DISCOVERY_URL)).json()
     async with make_google_client() as client:
         auth_url, state = client.create_authorization_url(discovery["authorization_endpoint"])
+    response.set_cookie(**_oauth_state_cookie_kwargs(state))
     return {"url": auth_url, "state": state}
 
 
@@ -288,6 +309,10 @@ async def google_callback(
     response: Response,
     db: AsyncSession = Depends(get_db),
 ) -> TokenResponse:
+    # Check the state cookie before any call to Google (login CSRF / code injection).
+    if not _oauth_state_matches(state, request.cookies.get("oauth_state")):
+        raise HTTPException(status_code=400, detail="Invalid OAuth state.")
+
     userinfo = await fetch_google_userinfo(code, state)
     provider_sub = userinfo["sub"]
     email = userinfo.get("email", "")
@@ -305,6 +330,10 @@ async def google_callback(
         user_result = await db.execute(select(User).where(User.id == oa.user_id))
         user = user_result.scalar_one()
     else:
+        # Only a verified Google address may link to an existing account by email.
+        verified = userinfo.get("email_verified")
+        if not email or not (verified is True or verified == "true"):
+            raise HTTPException(status_code=403, detail="Google email is not verified.")
         user_result = await db.execute(select(User).where(User.email == email))
         user = user_result.scalar_one_or_none()
         if user is None:
@@ -317,6 +346,13 @@ async def google_callback(
             await db.flush()
         db.add(OAuthAccount(provider="google", provider_sub=provider_sub, user_id=user.id))
 
+    response.delete_cookie(
+        key="oauth_state",
+        path="/",
+        secure=settings.app_env == "production",
+        httponly=True,
+        samesite="lax",
+    )
     return await _issue_tokens(user, db, response, request)
 
 
