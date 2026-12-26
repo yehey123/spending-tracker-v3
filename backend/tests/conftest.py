@@ -1,13 +1,13 @@
-import asyncio
 import os
 import subprocess
 import uuid
+
+import asyncpg
 import pytest
 import pytest_asyncio
-import asyncpg
-from httpx import AsyncClient, ASGITransport
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select, text
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
 # Must be set before src.main is imported (Settings() runs at import time)
@@ -15,14 +15,14 @@ os.environ.setdefault("APP_SECRET", "test-secret-key-that-is-at-least-32-chars!"
 os.environ.setdefault("ADMIN_LINK_SECRET", "test-admin-link-secret-at-least-32-chars!")
 os.environ.setdefault("JWT_SECRET", "test-jwt-secret-that-is-at-least-32-chars!")
 
-from src.main import app
+import os
+
 from src.core import cache
 from src.core.auth import create_access_token, hash_password
 from src.core.deps import get_current_user
 from src.db.session import _bind_rls_context, get_db
 from src.domain.models.user import User
-
-import os
+from src.main import app
 
 # Allow overriding host/credentials for CI
 _DB_HOST = os.environ.get("TEST_DB_HOST", "db")
@@ -109,7 +109,6 @@ async def setup_db():
         result = await db.execute(select(User).where(User.email == _TEST_USER_EMAIL))
         existing = result.scalar_one_or_none()
         if existing is None:
-            from sqlalchemy.dialects.postgresql import UUID as PG_UUID
             # Insert with a fixed UUID so tests are deterministic
             await db.execute(
                 text(
