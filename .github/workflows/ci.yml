@@ -2,9 +2,15 @@ name: CI
 
 on:
   push:
-    branches: ["**"]
-  pull_request:
     branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   pre-commit:
@@ -46,12 +52,14 @@ jobs:
     name: Backend Tests
     runs-on: ubuntu-latest
 
+    # The database lives only for this CI run, so its credentials are literals here.
+    # Dependabot and fork PRs cannot read secrets, so secret values would be empty for them.
     services:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: ${{ secrets.CI_DB_USER }}
-          POSTGRES_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
+          POSTGRES_USER: ci_user
+          POSTGRES_PASSWORD: ci-throwaway-not-for-production
           POSTGRES_DB: spending_tracker_test
         ports:
           - 5432:5432
@@ -82,10 +90,10 @@ jobs:
       - name: Run migrations and tests
         working-directory: backend
         env:
-          DATABASE_URL: postgresql+asyncpg://${{ secrets.CI_DB_USER }}:${{ secrets.CI_DB_PASSWORD }}@localhost:5432/spending_tracker_test
+          DATABASE_URL: postgresql+asyncpg://ci_user:ci-throwaway-not-for-production@localhost:5432/spending_tracker_test
           TEST_DB_HOST: localhost
-          DB_USER: ${{ secrets.CI_DB_USER }}
-          DB_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
+          DB_USER: ci_user
+          DB_PASSWORD: ci-throwaway-not-for-production
         run: |
           alembic upgrade head
           pytest --tb=short -q
@@ -137,16 +145,18 @@ jobs:
 
       - name: Create .env for docker compose
         run: |
-          echo "DB_USER=${{ secrets.CI_DB_USER }}" >> .env
-          echo "DB_PASSWORD=${{ secrets.CI_DB_PASSWORD }}" >> .env
-          echo "DATABASE_URL=postgresql+asyncpg://${{ secrets.CI_DB_USER }}:${{ secrets.CI_DB_PASSWORD }}@db:5432/spending_tracker" >> .env
-          # Throwaway, non-sensitive test values for an ephemeral CI stack. The backend
-          # reads these from .env (env_file); JWT_SECRET is required to issue tokens.
-          echo "JWT_SECRET=ci-e2e-throwaway-jwt-secret-not-for-production" >> .env
-          echo "APP_SECRET=ci-e2e-throwaway-app-secret-not-for-production" >> .env
-          echo "ADMIN_LINK_SECRET=ci-e2e-throwaway-admin-link-secret-not-for-production" >> .env
-          # E2E setup registers its users directly, without an invite.
-          echo "ALLOW_OPEN_REGISTRATION=true" >> .env
+          {
+            echo "DB_USER=ci_user"
+            echo "DB_PASSWORD=ci-throwaway-not-for-production"
+            echo "DATABASE_URL=postgresql+asyncpg://ci_user:ci-throwaway-not-for-production@db:5432/spending_tracker"
+            # Throwaway, non-sensitive test values for an ephemeral CI stack. The backend
+            # reads these from .env (env_file); JWT_SECRET is required to issue tokens.
+            echo "JWT_SECRET=ci-e2e-throwaway-jwt-secret-not-for-production"
+            echo "APP_SECRET=ci-e2e-throwaway-app-secret-not-for-production"
+            echo "ADMIN_LINK_SECRET=ci-e2e-throwaway-admin-link-secret-not-for-production"
+            # E2E setup registers its users directly, without an invite.
+            echo "ALLOW_OPEN_REGISTRATION=true"
+          } >> .env
 
       - name: Start full stack
         run: docker compose up -d --build
@@ -244,7 +254,7 @@ jobs:
       - name: Install Maestro
         run: |
           curl -Ls "https://get.maestro.mobile.dev" | bash
-          echo "$HOME/.maestro/bin" >> $GITHUB_PATH
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
       # Runner images no longer grant /dev/kvm by default; without it the emulator falls back to -accel off and never boots.
       - name: Enable KVM

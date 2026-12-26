@@ -127,7 +127,7 @@ make frontend-dev   # Next.js dev server at http://localhost:3000
 scripts/install-hooks.sh   # enables the versioned pre-commit (eslint/ruff) and commit-msg hooks
 ```
 
-Optional: `pip install pre-commit` for the full hook set (ruff, ruff-format, eslint, gitleaks, whitespace/YAML/JSON checks, large-file and private-key guards). The versioned hook runs it automatically when present and falls back to the built-in eslint/ruff checks otherwise.
+Optional: `pip install pre-commit` for the full hook set (ruff, ruff-format, eslint, gitleaks, actionlint, whitespace/YAML/JSON checks, large-file and private-key guards). The versioned hook runs it automatically when present and falls back to the built-in eslint/ruff checks otherwise.
 
 ---
 

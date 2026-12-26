@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      frontend:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+      frontend-security:
+        applies-to: security-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+    # Major upgrades need their own tested PR; this ignore does not block security updates.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

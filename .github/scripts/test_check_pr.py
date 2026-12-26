@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests for check_pr.py. Run with: python3 .github/scripts/test_check_pr.py"""
+
 import os
 import subprocess
 import sys
@@ -44,7 +45,9 @@ assert problems("feat(api)!: drop legacy export endpoint", VALID_BODY) == []
 assert problems("add login lock after repeated failures", VALID_BODY), "missing type must fail"
 assert problems("feature(api): add login lock after failures", VALID_BODY), "unknown type must fail"
 assert problems("Feat(api): add login lock after failures", VALID_BODY), "uppercase type must fail"
-assert problems("fix(DB): handle expired tokens on refresh", VALID_BODY), "uppercase scope must fail"
+assert problems("fix(DB): handle expired tokens on refresh", VALID_BODY), (
+    "uppercase scope must fail"
+)
 assert problems("fix: lock login", VALID_BODY), "2-word description must fail"
 assert problems("fix: handle expired tokens on refresh.", VALID_BODY), "trailing period must fail"
 
@@ -58,7 +61,9 @@ assert problems(title73, VALID_BODY), "73-character title must fail"
 # Body rules.
 assert problems(VALID_TITLE, ""), "empty body must fail"
 assert problems(VALID_TITLE, None), "None body must fail"
-no_why = VALID_BODY.split("## Why")[0] + "## Testing\nRan the checker unit tests locally with python3.\n"
+no_why = (
+    VALID_BODY.split("## Why")[0] + "## Testing\nRan the checker unit tests locally with python3.\n"
+)
 assert problems(VALID_TITLE, no_why), "missing Why must fail"
 comment_only = (
     "## What\nAdds a format check that runs on every pull request.\n\n"
@@ -85,7 +90,9 @@ assert code == 1 and "::error::" in out, (code, out, err)
 code, out, err = run_main({"PR_TITLE": VALID_TITLE})
 assert code == 1 and "::error::" in out and "Traceback" not in err, (code, out, err)
 
-code, out, err = run_main({"PR_TITLE": "bad MARKERXYZ title that is long enough", "PR_BODY": VALID_BODY})
+code, out, err = run_main(
+    {"PR_TITLE": "bad MARKERXYZ title that is long enough", "PR_BODY": VALID_BODY}
+)
 assert code == 1 and "::error::" in out and "MARKERXYZ" not in out, (code, out, err)
 
 print("OK")
