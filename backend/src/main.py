@@ -82,7 +82,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=_configured_cors_origins or _default_cors_origins,
     allow_methods=["*"],
-    allow_headers=["X-API-Token", "Content-Type", "Authorization"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 app.add_middleware(UserContextMiddleware)
 
