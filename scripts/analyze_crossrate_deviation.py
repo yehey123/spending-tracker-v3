@@ -37,6 +37,7 @@ DEFAULT_PAIRS = [
 # Fetch helpers
 # ---------------------------------------------------------------------------
 
+
 def fetch_series(base: str) -> pd.DataFrame:
     """Fetch full time-series for base→all currencies. Returns DataFrame indexed by date."""
     url = f"{FRANKFURTER_BASE}/{START}..{END}?from={base}"
@@ -54,6 +55,7 @@ def fetch_series(base: str) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 # Deviation analysis
 # ---------------------------------------------------------------------------
+
 
 def analyze_pair(
     usd_df: pd.DataFrame,
@@ -79,31 +81,36 @@ def analyze_pair(
     abs_dev = (derived - actual).abs()
     rel_dev_pct = (abs_dev / actual) * 100
 
-    return pd.DataFrame({
-        "derived": derived,
-        "actual": actual,
-        "abs_deviation": abs_dev,
-        "rel_deviation_pct": rel_dev_pct,
-    })
+    return pd.DataFrame(
+        {
+            "derived": derived,
+            "actual": actual,
+            "abs_deviation": abs_dev,
+            "rel_deviation_pct": rel_dev_pct,
+        }
+    )
 
 
 # ---------------------------------------------------------------------------
 # Report
 # ---------------------------------------------------------------------------
 
+
 def print_summary(results: dict[str, pd.DataFrame]) -> None:
     rows = []
     for pair, df in results.items():
         s = df["rel_deviation_pct"]
-        rows.append({
-            "pair": pair,
-            "n_dates": len(s),
-            "mean_%": f"{s.mean():.6f}",
-            "median_%": f"{s.median():.6f}",
-            "max_%": f"{s.max():.6f}",
-            "p99_%": f"{s.quantile(0.99):.6f}",
-            "max_abs_date": str(df["abs_deviation"].idxmax().date()),
-        })
+        rows.append(
+            {
+                "pair": pair,
+                "n_dates": len(s),
+                "mean_%": f"{s.mean():.6f}",
+                "median_%": f"{s.median():.6f}",
+                "max_%": f"{s.max():.6f}",
+                "p99_%": f"{s.quantile(0.99):.6f}",
+                "max_abs_date": str(df["abs_deviation"].idxmax().date()),
+            }
+        )
     tbl = pd.DataFrame(rows).set_index("pair")
     print("\n=== Relative deviation summary (derived vs Frankfurter direct) ===")
     print(tbl.to_string())
@@ -127,7 +134,13 @@ def plot_results(results: dict[str, pd.DataFrame], out: str) -> None:
 
         # Time series
         ax_ts.plot(df.index, df["rel_deviation_pct"], linewidth=0.5, color="steelblue", alpha=0.8)
-        ax_ts.axhline(df["rel_deviation_pct"].mean(), color="tomato", linewidth=1, linestyle="--", label="mean")
+        ax_ts.axhline(
+            df["rel_deviation_pct"].mean(),
+            color="tomato",
+            linewidth=1,
+            linestyle="--",
+            label="mean",
+        )
         ax_ts.set_title(f"{pair}  —  relative deviation (%)", fontsize=10)
         ax_ts.set_ylabel("% deviation")
         ax_ts.yaxis.set_major_formatter(mticker.FormatStrFormatter("%.4f"))
@@ -135,8 +148,16 @@ def plot_results(results: dict[str, pd.DataFrame], out: str) -> None:
         ax_ts.grid(True, alpha=0.3)
 
         # Histogram
-        ax_hist.hist(df["rel_deviation_pct"], bins=80, color="steelblue", alpha=0.75, edgecolor="none")
-        ax_hist.axvline(df["rel_deviation_pct"].mean(), color="tomato", linewidth=1.5, linestyle="--", label="mean")
+        ax_hist.hist(
+            df["rel_deviation_pct"], bins=80, color="steelblue", alpha=0.75, edgecolor="none"
+        )
+        ax_hist.axvline(
+            df["rel_deviation_pct"].mean(),
+            color="tomato",
+            linewidth=1.5,
+            linestyle="--",
+            label="mean",
+        )
         ax_hist.set_title(f"{pair}  —  distribution", fontsize=10)
         ax_hist.set_xlabel("% deviation")
         ax_hist.set_ylabel("count")
@@ -151,6 +172,7 @@ def plot_results(results: dict[str, pd.DataFrame], out: str) -> None:
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)

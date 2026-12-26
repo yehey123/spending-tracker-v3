@@ -24,6 +24,7 @@ from src.main import app
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 async def _create_user_b(email: str) -> User:
     """Insert a second user into the test DB using the shared admin session."""
     uid = uuid.uuid4()
@@ -63,6 +64,7 @@ async def _as_user(user_b: User):
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.asyncio
 async def test_user_b_cannot_patch_user_a_transaction(test_user: User):
@@ -159,15 +161,17 @@ async def test_list_transactions_excludes_other_users(test_user: User):
     async with _conftest._TestingSessionLocal() as db:
         _bind_rls_context(db, None, True)
         for owner, desc in [(test_user, "A's tx"), (user_b, "B's tx")]:
-            db.add(Transaction(
-                date=datetime(2026, 1, 1),
-                amount=10,
-                description=desc,
-                direction="debit",
-                status="active",
-                transaction_origin="manual",
-                user_id=owner.id,
-            ))
+            db.add(
+                Transaction(
+                    date=datetime(2026, 1, 1),
+                    amount=10,
+                    description=desc,
+                    direction="debit",
+                    status="active",
+                    transaction_origin="manual",
+                    user_id=owner.id,
+                )
+            )
         await db.commit()
 
     async with _as_user(user_b) as client:

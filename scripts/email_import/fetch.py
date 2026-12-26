@@ -43,9 +43,25 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 SANDBOX = Path(__file__).resolve().parent / "sandbox"
 SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
-SANDBOX_FLAGS = ["--rm", "-i", "--network", "none", "--read-only", "--cap-drop", "ALL",
-                 "--security-opt", "no-new-privileges", "--memory", "512m", "--memory-swap", "512m",
-                 "--pids-limit", "64", "--cpus", "1"]
+SANDBOX_FLAGS = [
+    "--rm",
+    "-i",
+    "--network",
+    "none",
+    "--read-only",
+    "--cap-drop",
+    "ALL",
+    "--security-opt",
+    "no-new-privileges",
+    "--memory",
+    "512m",
+    "--memory-swap",
+    "512m",
+    "--pids-limit",
+    "64",
+    "--cpus",
+    "1",
+]
 SANDBOX_TIMEOUT = 120  # seconds; a hang is treated as hostile
 
 
@@ -55,23 +71,32 @@ class Rejected(Exception):
 
 def sandbox_image() -> str:
     """Build the flatten sandbox if missing. Tag = content hash, so edits force a rebuild."""
-    digest = hashlib.sha256(b"".join((SANDBOX / f).read_bytes() for f in ("Dockerfile", "flatten.py")))
+    digest = hashlib.sha256(
+        b"".join((SANDBOX / f).read_bytes() for f in ("Dockerfile", "flatten.py"))
+    )
     tag = f"email-import-sandbox:{digest.hexdigest()[:12]}"
     if subprocess.run(["docker", "image", "inspect", tag], capture_output=True).returncode != 0:
-        subprocess.run(["docker", "build", "-q", "-t", tag, str(SANDBOX)], check=True, capture_output=True)
+        subprocess.run(
+            ["docker", "build", "-q", "-t", tag, str(SANDBOX)], check=True, capture_output=True
+        )
     return tag
 
 
 def flatten(image: str, data: bytes, password: str | None) -> bytes:
     """Unlock + flatten inside the no-network, read-only container. Never parses on the host."""
     try:
-        r = subprocess.run(["docker", "run", *SANDBOX_FLAGS, image],
-                           input=(password or "").encode() + b"\n" + data,
-                           capture_output=True, timeout=SANDBOX_TIMEOUT)
+        r = subprocess.run(
+            ["docker", "run", *SANDBOX_FLAGS, image],
+            input=(password or "").encode() + b"\n" + data,
+            capture_output=True,
+            timeout=SANDBOX_TIMEOUT,
+        )
     except subprocess.TimeoutExpired:
         raise Rejected(f"sandbox exceeded {SANDBOX_TIMEOUT}s") from None
     if r.returncode != 0:
-        raise Rejected(f"sandbox exit {r.returncode}: {r.stderr.decode(errors='replace').strip()[-200:]}")
+        raise Rejected(
+            f"sandbox exit {r.returncode}: {r.stderr.decode(errors='replace').strip()[-200:]}"
+        )
     if not r.stdout.startswith(b"%PDF-"):
         raise Rejected("sandbox output is not a PDF")
     return r.stdout
@@ -119,8 +144,12 @@ def walk(part: dict):
 
 
 def attachment_parts(payload: dict) -> list[dict]:
-    return [p for p in walk(payload)
-            if p.get("filename") and re.match(r"application/pdf|image/(png|jpe?g)", p.get("mimeType", ""))]
+    return [
+        p
+        for p in walk(payload)
+        if p.get("filename")
+        and re.match(r"application/pdf|image/(png|jpe?g)", p.get("mimeType", ""))
+    ]
 
 
 def load_creds(cred_path: Path, token_path: Path):
@@ -128,27 +157,41 @@ def load_creds(cred_path: Path, token_path: Path):
     from google.oauth2.credentials import Credentials
     from google_auth_oauthlib.flow import InstalledAppFlow
 
-    c = Credentials.from_authorized_user_file(str(token_path), SCOPES) if token_path.exists() else None
+    c = (
+        Credentials.from_authorized_user_file(str(token_path), SCOPES)
+        if token_path.exists()
+        else None
+    )
     if c and c.expired and c.refresh_token:
         c.refresh(Request())
     if not c or not c.valid:
-        c = InstalledAppFlow.from_client_secrets_file(str(cred_path), SCOPES).run_local_server(port=0)
+        c = InstalledAppFlow.from_client_secrets_file(str(cred_path), SCOPES).run_local_server(
+            port=0
+        )
     token_path.write_text(c.to_json())
     token_path.chmod(0o600)
     return c
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--dry-run", action="store_true", help="save clean PDFs locally, do not upload")
-    parser.add_argument("--workers", type=int, default=10, help="parallel Gmail fetches (quota caps ~50 msg/s)")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="save clean PDFs locally, do not upload"
+    )
+    parser.add_argument(
+        "--workers", type=int, default=10, help="parallel Gmail fetches (quota caps ~50 msg/s)"
+    )
     args = parser.parse_args()
 
     load_env(REPO / ".env")
     secrets = REPO / "secrets"
     cfg_path = secrets / "email_senders.toml"
     if not cfg_path.exists():
-        print(f"missing {cfg_path} (copy scripts/email_import/senders.example.toml)", file=sys.stderr)
+        print(
+            f"missing {cfg_path} (copy scripts/email_import/senders.example.toml)", file=sys.stderr
+        )
         return 1
     senders = {s["address"].lower(): s for s in tomllib.loads(cfg_path.read_text())["sender"]}
     out = Path(os.environ.get("EMAIL_IMPORT_DIR", REPO / "uploads" / "email"))
@@ -165,9 +208,14 @@ def main() -> int:
 
     jwt = None
     if not args.dry_run:
-        r = httpx.post(f"{api}/auth/login", json={
-            "email": os.environ.get("SPEND_EMAIL", ""), "password": os.environ.get("SPEND_PASSWORD", ""),
-            "device_name": "email-import"})
+        r = httpx.post(
+            f"{api}/auth/login",
+            json={
+                "email": os.environ.get("SPEND_EMAIL", ""),
+                "password": os.environ.get("SPEND_PASSWORD", ""),
+                "device_name": "email-import",
+            },
+        )
         if r.status_code != 200:
             print(f"login failed: HTTP {r.status_code}", file=sys.stderr)
             return 1
@@ -195,19 +243,32 @@ def main() -> int:
             date = time.strftime("%Y-%m-%d", time.gmtime(int(m["internalDate"]) / 1000))
             for i, p in enumerate(attachment_parts(m["payload"])):
                 body = p.get("body", {})
-                data = body.get("data") or svc().messages().attachments().get(
-                    userId="me", messageId=mid, id=body["attachmentId"]).execute(num_retries=5)["data"]
+                data = (
+                    body.get("data")
+                    or svc()
+                    .messages()
+                    .attachments()
+                    .get(userId="me", messageId=mid, id=body["attachmentId"])
+                    .execute(num_retries=5)["data"]
+                )
                 clean = flatten(image, base64.urlsafe_b64decode(data), pw)
                 name = f"{date}_{addr}_{mid[:8]}_{i}.pdf"
                 (out / name).write_bytes(clean)
                 if jwt:
-                    r = httpx.post(f"{api}/api/statements/upload", headers={"Authorization": f"Bearer {jwt}"},
-                                   files={"file": (name, clean, "application/pdf")},
-                                   data={"statement_kind": sender.get("kind", "bank_account"),
-                                         **({"type": "receipt"} if sender.get("kind") == "receipt" else {})},
-                                   timeout=300)
+                    r = httpx.post(
+                        f"{api}/api/statements/upload",
+                        headers={"Authorization": f"Bearer {jwt}"},
+                        files={"file": (name, clean, "application/pdf")},
+                        data={
+                            "statement_kind": sender.get("kind", "bank_account"),
+                            **({"type": "receipt"} if sender.get("kind") == "receipt" else {}),
+                        },
+                        timeout=300,
+                    )
                     if r.status_code != 200:
-                        print(f"{mid}: upload HTTP {r.status_code}: {r.text[:200]}", file=sys.stderr)
+                        print(
+                            f"{mid}: upload HTTP {r.status_code}: {r.text[:200]}", file=sys.stderr
+                        )
                         return None  # retry next run
             return mid
         except Rejected as e:
@@ -222,13 +283,19 @@ def main() -> int:
     seen = set(seen_path.read_text().split()) if seen_path.exists() else set()
     query, ids, token = f"from:({' OR '.join(senders)}) has:attachment", [], None
     while True:
-        r = svc().messages().list(userId="me", q=query, pageToken=token, maxResults=500).execute(num_retries=5)
+        r = (
+            svc()
+            .messages()
+            .list(userId="me", q=query, pageToken=token, maxResults=500)
+            .execute(num_retries=5)
+        )
         ids += [x["id"] for x in r.get("messages", [])]
         if not (token := r.get("nextPageToken")):
             break
     todo = [i for i in ids if i not in seen]
     print(f"{len(todo)} new of {len(ids)} matching messages")
-    # ponytail: uploads run in the same pool; if backend OCR becomes the bottleneck, cap upload concurrency separately
+    # ponytail: uploads run in the same pool; if backend OCR becomes the bottleneck,
+    # cap upload concurrency separately
     with ThreadPoolExecutor(args.workers) as pool, seen_path.open("a") as f:
         for mid in pool.map(process, todo):
             if mid:

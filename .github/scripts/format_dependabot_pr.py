@@ -4,6 +4,7 @@
 Reads PR_NUMBER and GITHUB_REPOSITORY, fetches the live title and body with gh,
 and patches only the fields that change. Titles and bodies are never printed.
 """
+
 import json
 import os
 import re
@@ -25,7 +26,9 @@ WHY_TEXT = (
     "Dependabot opened this update to keep dependencies current. "
     "Read the release notes and any security advisory before you merge."
 )
-TESTING_TEXT = "CI runs the backend, frontend and E2E tests on this update. No manual testing was done."
+TESTING_TEXT = (
+    "CI runs the backend, frontend and E2E tests on this update. No manual testing was done."
+)
 
 
 def new_title(title):
@@ -51,7 +54,8 @@ def _first_paragraph(body):
 
 
 def new_body(body):
-    """Return the body unchanged if it already passes; otherwise rebuild it without release notes."""
+    """Return the body unchanged if it already passes; otherwise rebuild it without
+    release notes."""
     body = body or ""
     if not check_pr.problems(VALID_TITLE_FOR_BODY, body):
         return body

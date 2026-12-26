@@ -1,4 +1,3 @@
-import os
 import sys
 from pathlib import Path
 
@@ -7,11 +6,13 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parent / "sandbox"))
 import fetch  # noqa: E402
-from fetch import Rejected, attachment_parts, dkim_ok, from_address, password_for  # noqa: E402
 import flatten as worker  # noqa: E402  (sandbox/flatten.py, tested directly with host PyMuPDF)
+from fetch import Rejected, attachment_parts, dkim_ok, from_address, password_for  # noqa: E402
 
-GMAIL_AR = ("mx.google.com; dkim=pass header.i=@mybank.com header.s=s1 header.b=abc; "
-            "spf=pass smtp.mailfrom=mybank.com; dmarc=pass header.from=mybank.com")
+GMAIL_AR = (
+    "mx.google.com; dkim=pass header.i=@mybank.com header.s=s1 header.b=abc; "
+    "spf=pass smtp.mailfrom=mybank.com; dmarc=pass header.from=mybank.com"
+)
 
 
 def test_dkim_pass_for_own_domain():
@@ -41,13 +42,15 @@ def test_password_template(monkeypatch):
 
 
 def test_attachment_filter():
-    payload = {"parts": [
-        {"mimeType": "application/pdf", "filename": "s.pdf", "body": {}},
-        {"mimeType": "image/jpeg", "filename": "r.jpg", "body": {}},
-        {"mimeType": "application/x-msdownload", "filename": "s.pdf.exe", "body": {}},
-        {"mimeType": "image/svg+xml", "filename": "x.svg", "body": {}},
-        {"mimeType": "text/html", "body": {"data": "aA"}},
-    ]}
+    payload = {
+        "parts": [
+            {"mimeType": "application/pdf", "filename": "s.pdf", "body": {}},
+            {"mimeType": "image/jpeg", "filename": "r.jpg", "body": {}},
+            {"mimeType": "application/x-msdownload", "filename": "s.pdf.exe", "body": {}},
+            {"mimeType": "image/svg+xml", "filename": "x.svg", "body": {}},
+            {"mimeType": "text/html", "body": {"data": "aA"}},
+        ]
+    }
     assert [p["filename"] for p in attachment_parts(payload)] == ["s.pdf", "r.jpg"]
 
 
@@ -69,8 +72,6 @@ def _assert_clean(fitz, pdf):
     assert out[0].get_images()
 
 
-
-
 def test_worker_unlocks_and_strips_active_content():
     fitz, src = _evil_locked_pdf()
     with pytest.raises(worker.Rejected):
@@ -85,6 +86,7 @@ def test_worker_rejects_non_pdf():
 
 def _docker_up():
     import subprocess
+
     try:
         return subprocess.run(["docker", "info"], capture_output=True, timeout=10).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
@@ -108,11 +110,27 @@ def test_sandbox_end_to_end():
 @docker
 def test_sandbox_has_no_network_and_readonly_root():
     import subprocess
-    probe = ("import socket,sys\n"
-             "try: socket.create_connection(('1.1.1.1',53),3); sys.exit('NET')\n"
-             "except OSError: pass\n"
-             "try: open('/app/x','w'); sys.exit('WRITE')\n"
-             "except OSError: pass\n")
-    r = subprocess.run(["docker", "run", *fetch.SANDBOX_FLAGS, "--entrypoint", "python",
-                        fetch.sandbox_image(), "-c", probe], capture_output=True, text=True, timeout=60)
+
+    probe = (
+        "import socket,sys\n"
+        "try: socket.create_connection(('1.1.1.1',53),3); sys.exit('NET')\n"
+        "except OSError: pass\n"
+        "try: open('/app/x','w'); sys.exit('WRITE')\n"
+        "except OSError: pass\n"
+    )
+    r = subprocess.run(
+        [
+            "docker",
+            "run",
+            *fetch.SANDBOX_FLAGS,
+            "--entrypoint",
+            "python",
+            fetch.sandbox_image(),
+            "-c",
+            probe,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
     assert r.returncode == 0, r.stderr

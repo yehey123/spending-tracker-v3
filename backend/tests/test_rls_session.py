@@ -33,7 +33,9 @@ async def test_rls_context_does_not_leak_to_pool():
             await session.commit()  # connection returns to the pool; session stays open
             async with engine.connect() as conn:
                 value = (await conn.execute(_GUC)).scalar()
-                admin = (await conn.execute(text("SELECT current_setting('app.is_admin', true)"))).scalar()
+                admin = (
+                    await conn.execute(text("SELECT current_setting('app.is_admin', true)"))
+                ).scalar()
             assert value in (None, "")
             assert admin in (None, "", "false")
     finally:

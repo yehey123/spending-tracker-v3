@@ -4,12 +4,15 @@
 Only fixed messages are ever printed. The title and body are untrusted text and
 are never echoed back, so they cannot inject annotation lines.
 """
+
 import os
 import re
 import sys
 
 TYPES = ("feat", "fix", "docs", "test", "refactor", "perf", "build", "ci", "chore", "revert")
-TITLE_RE = re.compile(r"(feat|fix|docs|test|refactor|perf|build|ci|chore|revert)(\([a-z0-9-]+\))?!?: (\S.*)")
+TITLE_RE = re.compile(
+    r"(feat|fix|docs|test|refactor|perf|build|ci|chore|revert)(\([a-z0-9-]+\))?!?: (\S.*)"
+)
 EXAMPLE_TITLE = "fix(db): handle expired tokens on refresh"
 REQUIRED_SECTIONS = (("what", "What"), ("why", "Why"), ("testing", "Testing"))
 
@@ -23,7 +26,8 @@ def _title_problems(title):
     if TITLE_RE.fullmatch(title) is None:
         if ": " not in title:
             problems.append(
-                "Title has no 'type: description' prefix. Fix: start with a type, then a colon and one space."
+                "Title has no 'type: description' prefix. "
+                "Fix: start with a type, then a colon and one space."
             )
         else:
             head = title.split(": ", 1)[0]
@@ -32,23 +36,28 @@ def _title_problems(title):
             if type_part not in TYPES:
                 found_specific = True
                 problems.append(
-                    "Title type is not allowed. Fix: use one of these, in lowercase: " + ", ".join(TYPES) + "."
+                    "Title type is not allowed. Fix: use one of these, in lowercase: "
+                    + ", ".join(TYPES)
+                    + "."
                 )
             scope = re.search(r"\((.*?)\)", head)
             if scope and not re.fullmatch(r"[a-z0-9-]+", scope.group(1)):
                 found_specific = True
                 problems.append(
-                    "Title scope must use only lowercase letters, digits and hyphens. Fix: write e.g. fix(db), not fix(DB)."
+                    "Title scope must use only lowercase letters, digits and hyphens. "
+                    "Fix: write e.g. fix(db), not fix(DB)."
                 )
             if not found_specific:
                 problems.append(
-                    "Title must look like 'type(scope)!: description' with one space after the colon. Fix: copy the example format."
+                    "Title must look like 'type(scope)!: description' "
+                    "with one space after the colon. Fix: copy the example format."
                 )
     if ": " in title:
         desc = title.split(": ", 1)[1]
         if len(desc.split()) < 3 or len(desc) < 10:
             problems.append(
-                "Title description needs at least 3 words and 10 characters. Fix: say what changed, e.g. 'handle expired tokens on refresh'."
+                "Title description needs at least 3 words and 10 characters. "
+                "Fix: say what changed, e.g. 'handle expired tokens on refresh'."
             )
         if desc.endswith("."):
             problems.append("Title must not end with a period. Fix: remove the final period.")
@@ -62,16 +71,18 @@ def _body_problems(body):
     sections = {}
     for i, match in enumerate(headings):
         end = headings[i + 1].start() if i + 1 < len(headings) else len(text)
-        sections.setdefault(match.group(1).strip().lower(), text[match.end():end])
+        sections.setdefault(match.group(1).strip().lower(), text[match.end() : end])
     problems = []
     for key, label in REQUIRED_SECTIONS:
         if key not in sections:
             problems.append(
-                f"PR body has no '## {label}' section. Fix: add the heading '## {label}' and explain it under it."
+                f"PR body has no '## {label}' section. "
+                f"Fix: add the heading '## {label}' and explain it under it."
             )
         elif len(re.sub(r"\s", "", sections[key])) < 20:
             problems.append(
-                f"The '## {label}' section needs at least 20 non-whitespace characters (HTML comments do not count). "
+                f"The '## {label}' section needs at least 20 non-whitespace characters "
+                "(HTML comments do not count). "
                 "Fix: write a sentence or two under it."
             )
     return problems
