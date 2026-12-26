@@ -12,6 +12,7 @@ logger = logging.getLogger(__name__)
 
 async def run_monthly_rollover() -> None:
     from sqlalchemy import select
+
     from src.db.session import get_admin_db
     from src.domain.models.user import User
     from src.domain.services.credits import grant_monthly

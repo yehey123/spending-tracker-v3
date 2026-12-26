@@ -90,7 +90,9 @@ def test_ocr_anthropic_without_plugin_returns_422(monkeypatch):
 
 
 def test_resolve_ocr_builds_via_plugin(monkeypatch):
-    _patch_eps(monkeypatch, {registry.OCR_GROUP: [FakeEntryPoint("fakeai", fake_descriptor("fakeai"))]})
+    _patch_eps(
+        monkeypatch, {registry.OCR_GROUP: [FakeEntryPoint("fakeai", fake_descriptor("fakeai"))]}
+    )
     row = SimpleNamespace(ocr_provider="fakeai", max_output_tokens=None, ai_model=None)
     assert _resolve_ocr(row).built_for == "fakeai"
 
@@ -98,7 +100,9 @@ def test_resolve_ocr_builds_via_plugin(monkeypatch):
 @pytest.mark.asyncio
 async def test_categorizer_without_plugin_is_memory_only(monkeypatch):
     _patch_eps(monkeypatch, {})
-    row = SimpleNamespace(ocr_provider="anthropic", anthropic_api_key="sk-x", max_output_tokens=None)
+    row = SimpleNamespace(
+        ocr_provider="anthropic", anthropic_api_key="sk-x", max_output_tokens=None
+    )
     assert _has_ai_credentials(row) is False
     assert await categorizer_service._call_ai(["acme"], [], row) == []
 
@@ -146,7 +150,7 @@ async def test_sync_all_models_passes_ctx_to_list_models(monkeypatch):
 
     import src.db.session as session_mod
     _patch_eps(monkeypatch, {registry.OCR_GROUP: [FakeEntryPoint("lister", Lister())]})
-    monkeypatch.setattr(session_mod, "AsyncSessionLocal", lambda: FakeSession())
+    monkeypatch.setattr(session_mod, "get_admin_db", lambda: FakeSession())
     assert await registry.sync_all_models() == {"lister": 0}
     assert isinstance(seen["ctx"], registry.ProviderContext)
     assert seen["ctx"].max_output_tokens == 123
