@@ -7,18 +7,14 @@ client fixture (get_current_user override active).
 run_monthly_rollover is tested with get_admin_db patched to db_session.
 """
 
-from contextlib import asynccontextmanager
-from datetime import date, datetime, timedelta, timezone
+import importlib.metadata
 import uuid
+from contextlib import asynccontextmanager
+from datetime import date
 from unittest.mock import patch
 
-import importlib.metadata
-
 import pytest
-from sqlalchemy import select
 
-from src.domain.models.credit_ledger import CreditLedger
-from src.domain.models.credit_rollover import CreditRollover
 from src.domain.models.db_config import DbConfig
 from src.domain.services.credits import (
     InsufficientCredits,
