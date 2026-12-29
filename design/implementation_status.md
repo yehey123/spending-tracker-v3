@@ -20,6 +20,7 @@ repo owner via an explicit decision gate on 2026-07-26.
   shared-secret layer configurable via env. Empty `API_TOKEN` preserves the documented v1
   behaviour exactly, so the non-goal is narrowed rather than reversed — multi-user stays out.
 - **Status**: CLOSED — design amended, `src/core/auth.py` added.
+- **Update (2026-12-26)**: the shared-secret layer was superseded by per-user JWT login, and the unused `API_TOKEN` setting was removed.
 
 ### DSC-2 — CORS: design said env-tightenable, code hardcoded a wildcard
 - **Design**: `proposal.md` §Security notes — *"CORS configured to allow all origins by default
